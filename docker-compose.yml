@@ -1,79 +1,85 @@
-version: '3.8'
-
 services:
   postgres:
-    image: postgres:15
+    image: postgres:16
+    container_name: temporal-postgres
+    restart: unless-stopped
+
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: temporal
+
     ports:
       - "5432:5432"
+
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - temporal-network
 
   temporal:
-    image: temporalio/auto-setup:1.24.2
+    image: temporalio/auto-setup:latest
+    container_name: temporal
+
+    depends_on:
+      - postgres
+
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+
+      POSTGRES_USER: postgres
+      POSTGRES_PWD: postgres
+      POSTGRES_SEEDS: postgres
+
     ports:
       - "7233:7233"
-    environment:
-      - DB=postgresql
-      - DB_PORT=5432
-      - POSTGRES_USER=postgres
-      - POSTGRES_PWD=postgres
-      - POSTGRES_SEEDS=postgres
-      - DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/development-sql.yaml
-    depends_on:
-      - postgres
-    networks:
-      - temporal-network
+
+    restart: unless-stopped
 
   temporal-ui:
-    image: temporalio/ui:2.27.0
+    image: temporalio/ui:latest
+    container_name: temporal-ui
+
+    depends_on:
+      - temporal
+
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+
     ports:
       - "8080:8080"
-    environment:
-      - TEMPORAL_ADDRESS=temporal:7233
-      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
-    depends_on:
-      - temporal
-    networks:
-      - temporal-network
+
+    restart: unless-stopped
 
   temporal-admin-tools:
-    image: temporalio/admin-tools:1.24.2
-    environment:
-      - TEMPORAL_ADDRESS=temporal:7233
-      - TEMPORAL_CLI_ADDRESS=temporal:7233
+    image: temporalio/admin-tools:latest
+
     depends_on:
       - temporal
-    networks:
-      - temporal-network
+
+    stdin_open: true
+    tty: true
+
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
 
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    environment:
-      - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
-      - SLACK_SIGNING_SECRET=${SLACK_SIGNING_SECRET}
-      - SLACK_APP_TOKEN=${SLACK_APP_TOKEN}
-      - TEMPORAL_ADDRESS=temporal:7233
-      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/slack_bot?schema=public
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    build: .
+
     depends_on:
       - temporal
       - postgres
+
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/slack_bot?schema=public
+      TEMPORAL_ADDRESS: temporal:7233
+
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET}
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+
     profiles:
       - production
-    networks:
-      - temporal-network
-
-networks:
-  temporal-network:
-    driver: bridge
 
 volumes:
   postgres-data:
