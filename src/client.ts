@@ -1,5 +1,4 @@
 import { Connection, Client } from '@temporalio/client';
-import { helloWorldWorkflow } from './workflows/hello.js';
 import { env } from './config/env.js';
 
 export async function getTemporalClient() {
