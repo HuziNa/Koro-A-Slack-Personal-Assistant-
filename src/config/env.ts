@@ -6,9 +6,9 @@ dotenv.config();
 
 const envSchema = z.object({
   TEMPORAL_ADDRESS: z.string().default('localhost:7233'),
-  // We'll require other variables as we progress through the milestones
-  // SLACK_BOT_TOKEN: z.string().optional(),
-  // GEMINI_API_KEY: z.string().optional(),
+  SLACK_BOT_TOKEN: z.string().min(1, 'SLACK_BOT_TOKEN is required'),
+  SLACK_APP_TOKEN: z.string().min(1, 'SLACK_APP_TOKEN is required'),
+  SLACK_SIGNING_SECRET: z.string().min(1, 'SLACK_SIGNING_SECRET is required'),
 });
 
 export const env = envSchema.parse(process.env);
